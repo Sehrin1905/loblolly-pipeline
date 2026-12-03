@@ -41,7 +41,7 @@ def create_model(settings):
     return model, info
 
 
-def segment(img, tissue_mask, bsize=256, gpu=False, diameter=None, *, model=None):
+def segment(img, tissue_mask, bsize=256, gpu=False, diameter=None, tile_norm_blocksize=None, *, model=None):
     """BGR uint8 image -> lumen labels. No claim of wood-specific model validation."""
     if img.ndim != 3 or img.shape[-1] != 3 or img.dtype != np.uint8 or tissue_mask.shape != img.shape[:2]:
         raise ValueError("Expected a uint8 BGR image and matching YX tissue mask")
@@ -53,7 +53,13 @@ def segment(img, tissue_mask, bsize=256, gpu=False, diameter=None, *, model=None
         model, _ = create_model({"device": "auto" if gpu else "cpu"})
     image = img[..., ::-1].copy()  # explicit RGB for the model
     image[~tissue_mask] = 255
-    masks, _, _ = model.eval(image, diameter=diameter, bsize=bsize, channel_axis=-1)
+    masks, _, _ = model.eval(
+        image,
+        diameter=diameter,
+        bsize=bsize,
+        channel_axis=-1,
+        normalize=({"tile_norm_blocksize": tile_norm_blocksize} if tile_norm_blocksize else True),
+    )
     masks = np.asarray(masks)
     if masks.shape != tissue_mask.shape or masks.dtype.kind not in "iu" or np.any(masks < 0):
         raise ValueError("Cellpose returned an invalid label image")

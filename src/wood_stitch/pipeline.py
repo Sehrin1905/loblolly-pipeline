@@ -60,6 +60,16 @@ def get_r2_client():
     )
 
 
+def apply_skip_tiles(paths, skip, name):
+    """Drop tiles the config says to skip; a name that matches no tile is an error."""
+    if not skip:
+        return paths
+    missing = sorted(set(skip) - {p.name for p in paths})
+    if missing:
+        raise ValueError(f"skip_tiles names files not in {name}: {missing}")
+    return [p for p in paths if p.name not in skip]
+
+
 def validate_config(cfg):
     allowed = {
         "cache": {"local_cache_dir"},
@@ -71,8 +81,9 @@ def validate_config(cfg):
             "max_analysis_pixels",
             "adjacency_radius_um",
             "sample_registry",
+            "skip_tiles",
         },
-        "cellpose": {"device", "model", "diameter"},
+        "cellpose": {"device", "model", "diameter", "tile_norm_blocksize"},
     }
     for section, values in cfg.items():
         if section not in allowed or not isinstance(values, dict) or set(values) - allowed[section]:
@@ -87,6 +98,13 @@ def validate_config(cfg):
     if not isinstance(pipeline["samples"], list) or len(set(pipeline["samples"])) != len(pipeline["samples"]):
         raise ValueError("Samples must be a list of unique IDs")
     for name in pipeline["samples"]:
+        sample_id(name)
+    skip = pipeline.get("skip_tiles", {})
+    if not isinstance(skip, dict) or not all(
+        isinstance(v, list) and all(isinstance(f, str) for f in v) for v in skip.values()
+    ):
+        raise ValueError("skip_tiles must map sample IDs to lists of tile filenames")
+    for name in skip:
         sample_id(name)
     for key in ("mosaic_resize_factor", "max_input_gb", "max_analysis_pixels", "adjacency_radius_um"):
         if key in pipeline and (
@@ -248,7 +266,14 @@ def run_sample(name, directory, cfg, *, paths, model, provenance):
             raise ValueError("No tissue detected; inspect the input and mask settings")
         write_image(directory / "tissue-mask.ome.tif", mask.astype(np.uint8), scale, annotations)
         labels = timed(
-            "segment", lambda: segment(image, mask, diameter=cfg["cellpose"].get("diameter"), model=model)
+            "segment",
+            lambda: segment(
+                image,
+                mask,
+                diameter=cfg["cellpose"].get("diameter"),
+                tile_norm_blocksize=cfg["cellpose"].get("tile_norm_blocksize"),
+                model=model,
+            ),
         )
         write_image(directory / "labels.ome.tif", labels, scale, annotations)
         produced += ["tissue-mask.ome.tif", "labels.ome.tif"]
@@ -389,6 +414,8 @@ def execute(cfg, *, client=None, preflight=False):
             manifest = manifests[name]
             inputs = contained_path(cache_dir / "inputs", f"{name}/{fingerprint(manifest)}/tiles")
             paths = sync_inputs(client, bucket, manifest, inputs)
+            skip = cfg["pipeline"].get("skip_tiles", {}).get(name, [])
+            paths = apply_skip_tiles(paths, skip, name)
             provenance = {
                 "schema": 2,
                 "inputs": manifest,
@@ -397,11 +424,15 @@ def execute(cfg, *, client=None, preflight=False):
                 "sample": registry.get(name, {"sample_id": name}),
                 "settings": {
                     "pipeline": {
-                        k: v for k, v in cfg["pipeline"].items() if k not in ("samples", "sample_registry")
+                        k: v
+                        for k, v in cfg["pipeline"].items()
+                        if k not in ("samples", "sample_registry", "skip_tiles")
                     },
                     "cellpose": cfg["cellpose"],
                 },
             }
+            if skip:
+                provenance["settings"]["skipped_tiles"] = sorted(skip)
             identity = fingerprint(provenance)
             output = contained_path(cache_dir / "artifacts", f"{name}/{identity}")
             result = run_sample(name, output, cfg, paths=paths, model=model, provenance=provenance)
