@@ -73,11 +73,21 @@ def stitch(tile_dir, out_path="mosaic.ome.tif", *, paths=None, max_input_gb=2.0,
             matrix = np.asarray(cam.R)
             coverage["transforms"].append({"R": matrix.tolist(), "K": cam.K().tolist()})
             singular = np.linalg.svd(matrix[:2, :2], compute_uv=False)
-            if not np.allclose(singular, 1.0, atol=0.01, rtol=0):
-                write_json(Path(out_path).with_name("coverage.json"), coverage)
-                raise ValueError(
-                    "Registration changes physical scale by more than 1%; review tile transforms"
-                )
+            coverage["transforms"][-1]["singular_values"] = singular.tolist()
+        bad = [
+            i
+            for i, t in enumerate(coverage["transforms"])
+            if not np.allclose(t["singular_values"], 1.0, atol=0.01, rtol=0)
+        ]
+        if bad:
+            coverage["scale_check_failed_cameras"] = bad
+            coverage["used"] = [paths[i].name for i in used]
+            coverage["excluded"] = [paths[i].name for i in range(len(paths)) if i not in used]
+            write_json(Path(out_path).with_name("coverage.json"), coverage)
+            raise ValueError(
+                f"Registration changes physical scale by more than 1% for {len(bad)} cameras; "
+                "review tile transforms"
+            )
         if status != cv2.Stitcher_OK:
             write_json(Path(out_path).with_name("coverage.json"), coverage)
             raise RuntimeError(f"Stitching failed with status code {status}")
