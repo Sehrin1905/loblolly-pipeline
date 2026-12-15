@@ -1,0 +1,26 @@
+[cache]
+local_cache_dir = "data/cache"
+
+[pipeline]
+samples = ["Marsh_112_RECENT"]
+mosaic_resize_factor = 1.0
+max_input_gb = 9.0
+max_analysis_pixels = 25000000
+stitch_method = "registered"
+
+[cellpose]
+device = "mps"
+model = "cpsam_v2"
+diameter = 80
+tile_norm_blocksize = 200
+
+[r2]
+bucket_name = "sehrin-image-stitching"
+
+[pipeline.skip_tiles]
+# X18_Y5_001 is overexposed and loses cell walls; _002 shows all walls
+Marsh_112_RECENT = ["PT 112 Marsh Recent_X18_Y5_001.tif"]
+
+[pipeline.grid_prior_tiles]
+# placed from the grid prior only: too little matchable tissue in row 1
+Marsh_112_RECENT = ["X18_Y1", "X19_Y1", "X20_Y1"]
