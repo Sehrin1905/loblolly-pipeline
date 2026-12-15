@@ -82,6 +82,8 @@ def validate_config(cfg):
             "adjacency_radius_um",
             "sample_registry",
             "skip_tiles",
+            "stitch_method",
+            "grid_prior_tiles",
         },
         "cellpose": {"device", "model", "diameter", "tile_norm_blocksize"},
     }
@@ -105,6 +107,15 @@ def validate_config(cfg):
     ):
         raise ValueError("skip_tiles must map sample IDs to lists of tile filenames")
     for name in skip:
+        sample_id(name)
+    if pipeline.get("stitch_method", "opencv") not in ("opencv", "registered"):
+        raise ValueError("stitch_method must be 'opencv' or 'registered'")
+    prior = pipeline.get("grid_prior_tiles", {})
+    if not isinstance(prior, dict) or not all(
+        isinstance(v, list) and all(isinstance(f, str) for f in v) for v in prior.values()
+    ):
+        raise ValueError("grid_prior_tiles must map sample IDs to lists like 'X18_Y1'")
+    for name in prior:
         sample_id(name)
     for key in ("mosaic_resize_factor", "max_input_gb", "max_analysis_pixels", "adjacency_radius_um"):
         if key in pipeline and (
@@ -230,6 +241,8 @@ def run_sample(name, directory, cfg, *, paths, model, provenance):
                 paths=paths,
                 max_input_gb=cfg["pipeline"]["max_input_gb"],
                 provenance=annotations,
+                method=cfg["pipeline"].get("stitch_method", "opencv"),
+                grid_prior_tiles=cfg["pipeline"].get("grid_prior_tiles", {}).get(name, []),
             ),
         )
         produced += ["mosaic.ome.tif", "coverage.json"]

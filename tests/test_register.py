@@ -119,3 +119,19 @@ def test_solver_drops_a_confident_false_pair_and_reports_it():
     ox, oy = true[(2, 2)]
     assert out["pos"][(1, 1)][0] == pytest.approx(true[(1, 1)][0] - ox, abs=0.5)
     assert max(out["residuals"]) < 0.5
+
+
+def test_compose_reproduces_source_image():
+    from wood_stitch.compose import compose
+
+    rng = np.random.default_rng(3)
+    big = rng.integers(0, 255, (260, 360, 3), dtype=np.uint8)
+    h, w = 160, 200
+    positions = {(1, 1): (0, 0), (2, 1): (150, 3), (1, 2): (4, 95), (2, 2): (160, 100)}
+    tiles = {t: big[int(y) : int(y) + h, int(x) : int(x) + w] for t, (x, y) in positions.items()}
+    canvas, (ox, oy) = compose(tiles.get, positions, (h, w))
+    assert canvas.shape[:2] == (260, 360)
+    covered = np.zeros(canvas.shape[:2], bool)
+    for t, (x, y) in positions.items():
+        covered[int(y) : int(y) + h, int(x) : int(x) + w] = True
+    assert (canvas[covered] == big[covered]).all()
