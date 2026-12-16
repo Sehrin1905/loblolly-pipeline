@@ -118,7 +118,7 @@ def stitch(
     return coverage
 
 
-_GRID = re.compile(r"_X(\d+)_Y(\d+)_\d+\.tiff?$", re.IGNORECASE)
+_GRID = re.compile(r"X(\d+)_Y(\d+)_\d+\.tiff?$", re.IGNORECASE)
 
 
 def parse_grid(paths):
@@ -127,7 +127,7 @@ def parse_grid(paths):
     for p in paths:
         m = _GRID.search(Path(p).name)
         if not m:
-            raise ValueError(f"Tile name has no _X<n>_Y<n>_ grid position: {Path(p).name}")
+            raise ValueError(f"Tile name has no X<n>_Y<n>_ grid position: {Path(p).name}")
         key = (int(m[1]), int(m[2]))
         if key in tiles:
             raise ValueError(
