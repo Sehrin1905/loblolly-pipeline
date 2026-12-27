@@ -1,4 +1,6 @@
-import csv, os, time
+import csv
+import os
+import time
 import numpy as np
 from scipy import ndimage as ndi
 from skimage.measure import regionprops

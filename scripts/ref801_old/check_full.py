@@ -1,5 +1,8 @@
-import os, subprocess
-import cv2, numpy as np, pandas as pd
+import os
+import subprocess
+import cv2
+import numpy as np
+import pandas as pd
 from wood_stitch.image_io import read_image
 
 d = os.path.expanduser("~/loblolly-scratch/ref801_mosaic/")

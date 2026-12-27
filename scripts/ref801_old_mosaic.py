@@ -45,7 +45,10 @@ def main():
     # measured shift new->ref is (dx, dy); registered convention: pos[ref] = pos[new] - (dx, dy)
     pos[MANUAL["tile"]] = (ref[0] + MANUAL["dx"], ref[1] + MANUAL["dy"])
     os.makedirs(a.outdir, exist_ok=True)
-    load = lambda t: to_uint8(read_image(paths[t])[0])
+
+    def load(t):
+        return to_uint8(read_image(paths[t])[0])
+
     tmp = os.path.join(a.outdir, "canvas.npy")
     canvas, origin = compose(
         load,

@@ -1,5 +1,7 @@
-import os, subprocess
-import cv2, numpy as np
+import os
+import subprocess
+import cv2
+import numpy as np
 from skimage.segmentation import find_boundaries
 from wood_stitch.segment import create_model, segment
 
@@ -26,17 +28,17 @@ print("cells found in crop:", len(np.unique(lab[lab > 0])))
 print("cell | measured | cellpose chord | ratio | area-diam | note")
 for i, (x0, x1, y, um) in enumerate(CELLS, 1):
     mx = (x0 + x1) // 2
-    l = 0
+    lbl = 0
     for dy in range(-8, 9, 2):
         if lab[y + dy, mx] > 0:
-            l = lab[y + dy, mx]
+            lbl = lab[y + dy, mx]
             break
-    if not l:
+    if not lbl:
         print(f"{i:4d} | {um:8.1f} | no outline")
         continue
-    row = np.where(lab[y] == l)[0]
+    row = np.where(lab[y] == lbl)[0]
     chord = (row.max() - row.min() + 1) * S if len(row) else 0
-    area = (lab == l).sum() * S * S
+    area = (lab == lbl).sum() * S * S
     print(f"{i:4d} | {um:8.1f} | {chord:14.1f} | {chord / um:5.2f} | {2 * np.sqrt(area / np.pi):9.1f} |")
 over = img.copy()
 over[find_boundaries(lab, mode="thick")] = (0, 255, 0)
